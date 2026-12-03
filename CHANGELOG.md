@@ -1,5 +1,10 @@
 # Release Notes for Parallelogram Images
 
+## 1.0.0-rc1 - 2026-12-03
+
+### Changed
+- First release candidate, published publicly on Packagist. No code changes since the previous release.
+
 ## 0.1.3 - 2026-11-25
 
 ### Fixed
