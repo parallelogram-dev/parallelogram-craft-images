@@ -132,6 +132,7 @@ jobs:
           '
           rm -f composer.lock
           composer install --no-interaction --no-progress
+          touch .env
           mkdir -p storage/test-images storage/test-variants storage/runtime
           bash ../parallelogram-craft-images/test/Craft/install-test-db.sh
 
