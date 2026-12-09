@@ -1,5 +1,10 @@
 # Release Notes for Parallelogram Images
 
+## Unreleased
+
+### Added
+- A `warmOnUpload` setting (Pre-generate tab, off by default). When on, a new or replaced image has the size sets assigned to its volume's fields made by a queue job as soon as it is saved, so the first visitor no longer waits for AVIF and JPG to be encoded. On a replacement the outdated variants are removed first. Needs the variant filesystem and prefix set.
+
 ## 0.1.4 - 2026-12-09
 
 ### Changed

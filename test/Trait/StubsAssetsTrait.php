@@ -34,12 +34,13 @@ trait StubsAssetsTrait
      * layout, and `fieldValues` maps handles to values; reading any other
      * handle throws, as Craft does.
      *
-     * @param array{uid?: string, filename?: string, width?: int, height?: int, alt?: string|null, url?: string|null, volumeUid?: string|null, layoutFields?: array<string, string|null>, fieldValues?: array<string, mixed>} $values
+     * @param array{uid?: string, scenario?: string, filename?: string, width?: int, height?: int, alt?: string|null, url?: string|null, volumeUid?: string|null, layoutFields?: array<string, string|null>, fieldValues?: array<string, mixed>} $values
      */
     protected function stubAsset(array $values = []): Asset
     {
         $values += [
             'uid'          => SourceImageFactory::UID,
+            'scenario'     => Asset::SCENARIO_DEFAULT,
             'filename'     => 'harbour.jpg',
             'width'        => 2000,
             'height'       => 1500,
@@ -55,6 +56,7 @@ trait StubsAssetsTrait
         $asset->uid          = $values['uid'];
         $asset->alt          = $values['alt'];
         $asset->dateModified = new DateTime('@1762000000');
+        $asset->method('getScenario')->willReturn($values['scenario']);
         $asset->method('getFilename')->willReturn($values['filename']);
         $asset->method('getExtension')->willReturn(pathinfo($values['filename'], PATHINFO_EXTENSION));
         $asset->method('getWidth')->willReturn($values['width']);

@@ -122,6 +122,13 @@ final class Settings extends Model
     public int $threadLimit = 0;
 
     /**
+     * Whether a new or replaced image has its variants made as soon as it is
+     * saved, by a queue job, rather than when first requested. Only the size
+     * sets assigned on the Pre-generate tab are made.
+     */
+    public bool $warmOnUpload = false;
+
+    /**
      * Handle of the Craft filesystem variants are written to. Deliberately
      * empty until chosen: no variants are made or served before then.
      */
@@ -253,6 +260,7 @@ final class Settings extends Model
                     'threadLimit',
                     'variantFilesystem',
                     'variantPrefix',
+                    'warmOnUpload',
                 ],
                 'safe',
             ],
