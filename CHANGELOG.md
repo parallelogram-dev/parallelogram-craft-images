@@ -1,5 +1,10 @@
 # Release Notes for Parallelogram Images
 
+## 0.1.6 - 2026-12-09
+
+### Changed
+- CI runs the Craft integration suite against the sandbox site, so the queue jobs and event handlers are covered there. No change to the plugin itself.
+
 ## 0.1.5 - 2026-12-09
 
 ### Added
