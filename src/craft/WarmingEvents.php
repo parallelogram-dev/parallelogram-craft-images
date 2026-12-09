@@ -9,8 +9,6 @@ use craft\elements\Asset;
 use craft\events\ModelEvent;
 use craft\helpers\Queue;
 use parallelogram\images\jobs\DeleteVariantsJob;
-use parallelogram\images\jobs\RemoveStaleVariantsJob;
-use parallelogram\images\jobs\WarmAssetJob;
 use parallelogram\images\Plugin;
 use yii\base\Event;
 
@@ -24,25 +22,14 @@ use yii\base\Event;
  */
 final class WarmingEvents
 {
-    /**
-     * A replaced file loses its outdated variants; with `warmOnUpload` on,
-     * a new or replaced file then gets its variants made. The warm job is
-     * pushed after the removal so the queue runs them in that order.
-     */
     public static function queueForArrival(ModelEvent $event): void
     {
         $asset = $event->sender;
 
-        if (! $asset instanceof Asset || null === $asset->id || ! self::isResizableArrival($asset, $event)) {
-            return;
-        }
+        $settings = Plugin::getInstance()?->getSettings();
 
-        if (! $event->isNew) {
-            Queue::push(new RemoveStaleVariantsJob(['assetId' => $asset->id]));
-        }
-
-        if (self::warmsOnUpload()) {
-            Queue::push(new WarmAssetJob(['assetId' => $asset->id]));
+        if ($asset instanceof Asset && null !== $settings) {
+            ArrivalHandler::forSettings($settings, Queue::push(...))->handle($asset, $event);
         }
     }
 
@@ -69,21 +56,5 @@ final class WarmingEvents
             Event::off($class, $name, $handler);
             Event::on($class, $name, $handler);
         }
-    }
-
-    private static function isResizableArrival(Asset $asset, ModelEvent $event): bool
-    {
-        return (
-            NewFile::arrived($asset, $event)
-                && null !== AssetSource::from($asset)
-                && (! $event->isNew || self::warmsOnUpload())
-        );
-    }
-
-    private static function warmsOnUpload(): bool
-    {
-        $settings = Plugin::getInstance()?->getSettings();
-
-        return null !== $settings && $settings->warmOnUpload && $settings->isConfigured();
     }
 }
