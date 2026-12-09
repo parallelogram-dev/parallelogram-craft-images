@@ -64,3 +64,89 @@ jobs:
           files: coverage.xml
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
+
+  craft:
+    name: Craft suite
+    runs-on: ubuntu-latest
+    env:
+      HAS_SANDBOX_TOKEN: ${{ secrets.SANDBOX_TOKEN != '' }}
+      CRAFT_ENVIRONMENT: dev
+      CRAFT_APP_ID: CraftImagesTests
+      CRAFT_SECURITY_KEY: ci-only-not-a-secret
+      CRAFT_DB_DRIVER: mysql
+      CRAFT_DB_SERVER: 127.0.0.1
+      CRAFT_DB_PORT: 3306
+      CRAFT_DB_USER: root
+      CRAFT_DB_PASSWORD: root
+      CRAFT_DB_DATABASE: craft_images_test
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: craft_images_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: parallelogram-craft-images
+
+      - name: Check out the sandbox site
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: parallelogram-dev/parallelogram-craft-sandbox
+          token: ${{ secrets.SANDBOX_TOKEN }}
+          path: parallelogram-craft-sandbox
+
+      - name: Install libvips
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips42t64
+
+      - uses: shivammathur/setup-php@v2
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        with:
+          php-version: '8.4'
+          coverage: xdebug
+          extensions: imagick, ffi, intl, mbstring, pdo_mysql
+          tools: composer:v2
+
+      - name: Install the sandbox with this plugin only
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        working-directory: parallelogram-craft-sandbox
+        run: |
+          php -r '
+            $c = json_decode(file_get_contents("composer.json"), true);
+            $keep = ["craftcms/cms", "jcupitt/vips", "parallelogram/craft-images", "parallelogram/craft-kit", "vlucas/phpdotenv"];
+            $c["require"] = array_intersect_key($c["require"], array_flip($keep));
+            $c["require"]["parallelogram/craft-kit"] = "^0.2";
+            $c["repositories"] = [["type" => "path", "url" => "../parallelogram-craft-images", "options" => ["symlink" => true]]];
+            $c["autoload-dev"]["psr-4"] = array_intersect_key($c["autoload-dev"]["psr-4"], ["parallelogram\\images\\test\\" => 1]);
+            file_put_contents("composer.json", json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+          '
+          rm -f composer.lock
+          composer install --no-interaction --no-progress
+          mkdir -p storage/test-images storage/test-variants storage/runtime
+          bash ../parallelogram-craft-images/test/Craft/install-test-db.sh
+
+      - name: Craft suite
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        working-directory: parallelogram-craft-sandbox
+        run: vendor/bin/phpunit -c vendor/parallelogram/craft-images/phpunit.craft.xml --coverage-clover craft-coverage.xml
+        env:
+          XDEBUG_MODE: coverage
+
+      - name: Upload coverage
+        if: env.HAS_SANDBOX_TOKEN == 'true'
+        uses: codecov/codecov-action@v5
+        with:
+          files: parallelogram-craft-sandbox/craft-coverage.xml
+          flags: craft
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
