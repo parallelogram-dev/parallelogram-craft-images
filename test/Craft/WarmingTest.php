@@ -17,6 +17,7 @@ use parallelogram\images\craft\Warming;
 use parallelogram\images\craft\WarmingEvents;
 use parallelogram\images\jobs\DeleteVariantsJob;
 use parallelogram\images\jobs\RemoveStaleVariantsJob;
+use parallelogram\images\jobs\WarmAssetJob;
 use parallelogram\images\sizing\FieldAssignment;
 use parallelogram\images\sizing\FieldAssignments;
 use parallelogram\images\test\TestAsset\Factory\ImageFactory;
@@ -46,6 +47,7 @@ use function tempnam;
 #[CoversClass(FieldVolumes::class)]
 #[CoversClass(RemoveStaleVariantsJob::class)]
 #[CoversClass(SizeSetScope::class)]
+#[CoversClass(WarmAssetJob::class)]
 #[CoversClass(Warming::class)]
 #[CoversClass(WarmingEvents::class)]
 #[Group('integration')]
@@ -62,6 +64,8 @@ final class WarmingTest extends TestCase
     private const string OUTDATED = 'Removing outdated image variants';
 
     private const string REMOVING = 'Removing image variants';
+
+    private const string WARMING = 'Making image variants';
 
     /**
      * @throws Throwable
@@ -253,6 +257,20 @@ final class WarmingTest extends TestCase
      * @throws Throwable
      */
     #[Test]
+    public function makesTheAssignedVariantsWhenTheWarmJobRuns(): void
+    {
+        $this->assign();
+        $asset = $this->redImage();
+
+        (new WarmAssetJob(['assetId' => $asset->id]))->execute(Craft::$app->getQueue());
+
+        static::assertSame([], $this->warming()->missing($asset));
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
     public function makesTheSizeSetsAssignedToFieldsThatAcceptTheVolume(): void
     {
         $this->assign();
@@ -283,6 +301,58 @@ final class WarmingTest extends TestCase
                 $this->sizeSetsFor($asset, fieldUid: 'no-such-field'),
             ],
         );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function queuesMakingVariantsAfterRemovingOutdatedOnesWhenAFileIsReplaced(): void
+    {
+        $this->assign(['warmOnUpload' => true]);
+        $asset  = $this->redImage();
+        $before = [self::queuedJobs(self::OUTDATED), self::queuedJobs(self::WARMING)];
+
+        $this->replaceFile($asset);
+
+        static::assertSame(
+            [$before[0] + 1, $before[1] + 1],
+            [self::queuedJobs(self::OUTDATED), self::queuedJobs(self::WARMING)],
+        );
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function queuesMakingVariantsForANewImageOnlyWhenWarmOnUploadIsOn(): void
+    {
+        $this->assign();
+        $before = self::queuedJobs(self::WARMING);
+        $this->redImage();
+        $off = self::queuedJobs(self::WARMING);
+
+        $this->assign(['warmOnUpload' => true]);
+        $this->redImage();
+
+        static::assertSame([$before, $before + 1], [$off, self::queuedJobs(self::WARMING)]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function queuesNoWarmingWhenVariantsAreOffOrTheFileIsNotResized(): void
+    {
+        $this->assign(['warmOnUpload' => true]);
+        $before = self::queuedJobs(self::WARMING);
+        $this->makeImageAsset('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>', filename: 'logo.svg');
+        $svg = self::queuedJobs(self::WARMING);
+
+        $this->assign(['warmOnUpload' => true, 'variantFilesystem' => '']);
+        $this->redImage();
+
+        static::assertSame([$before, $before], [$svg, self::queuedJobs(self::WARMING)]);
     }
 
     /**
@@ -406,6 +476,21 @@ final class WarmingTest extends TestCase
         $result = $this->warming()->sweep();
 
         static::assertSame([1, 0, 1], [$result->assetFolders, $result->staleFolders, $result->checkedAssets]);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[Test]
+    public function warmsNothingForAssetsThatAreGoneOrWhileVariantsAreOff(): void
+    {
+        $this->assign();
+        $asset = $this->redImage();
+        (new WarmAssetJob(['assetId' => 999_999_999]))->execute(Craft::$app->getQueue());
+        $this->plugin()->setSettings(['variantFilesystem' => '']);
+        (new WarmAssetJob(['assetId' => $asset->id]))->execute(Craft::$app->getQueue());
+
+        static::assertNull($this->plugin()->warming());
     }
 
     /**

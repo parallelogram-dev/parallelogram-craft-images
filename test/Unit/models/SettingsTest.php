@@ -367,4 +367,13 @@ final class SettingsTest extends TestCase
     {
         static::assertSame(50, (new Settings(['formatQuality' => ['avif' => 50]]))->siteQuality()->for(Format::Avif));
     }
+
+    #[Test]
+    public function warmsOnUploadOnlyWhenTurnedOn(): void
+    {
+        static::assertSame(
+            [false, true],
+            [(new Settings())->warmOnUpload, (new Settings(['warmOnUpload' => true]))->warmOnUpload],
+        );
+    }
 }

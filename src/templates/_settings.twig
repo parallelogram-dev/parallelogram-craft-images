@@ -58,7 +58,7 @@
 </div>
 
 <div class="pi-pane hidden" data-pane="assignments">
-    <p class="instructions">{{ 'Choose which size sets to generate ahead of time for the images in each field, when you run `php craft p-images/warm` or use the Utilities button. Nothing is made when an image is uploaded or saved. Templates can use any size set; anything not generated ahead of time is made the first time it is requested.'|t('p-images') }}</p>
+    <p class="instructions">{{ 'Choose which size sets to generate ahead of time for the images in each field, when you run `php craft p-images/warm` or use the Utilities button. Turn on “Generate on upload” below to also make them when an image is uploaded or its file replaced. Templates can use any size set; anything not generated ahead of time is made the first time it is requested.'|t('p-images') }}</p>
 
     {% set handles = view.sizeSetHandles() %}
     <input type="hidden" name="fieldAssignmentInput[__submitted]" value="1">
@@ -75,6 +75,14 @@
     {% else %}
         <p class="light">{{ 'There are no Assets fields yet.'|t('p-images') }}</p>
     {% endfor %}
+
+    {{ forms.lightswitchField({
+        label: 'Generate on upload'|t('p-images'),
+        instructions: 'Queue making the assigned size sets when an image is uploaded or its file replaced, so the first visitor doesn’t wait for them. Needs a queue runner, and a variant filesystem and prefix chosen under Delivery.'|t('p-images'),
+        id: 'warmOnUpload',
+        name: 'warmOnUpload',
+        on: settings.warmOnUpload
+    }) }}
 
     {% if settings.getErrors('fieldAssignments') %}
         <ul class="errors">

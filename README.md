@@ -52,7 +52,7 @@ Until a variant filesystem and prefix are chosen, and for SVGs and GIFs, `asset.
 
 ## Making and removing variants
 
-Variants are made the first time they're asked for: the page links straight to the file, and when it doesn't exist yet the web server hands the request to Craft, which makes and saves it, then serves it as a static file from then on. **Nothing is made when an image is uploaded or an entry is saved.** To have files ready before the first visitor, for instance after a deploy, run `p-images/warm`, which makes the size sets chosen on the Pre-generate tab for the images in those fields.
+Variants are made the first time they're asked for: the page links straight to the file, and when it doesn't exist yet the web server hands the request to Craft, which makes and saves it, then serves it as a static file from then on. **Nothing is made when an image is uploaded or an entry is saved** unless `warmOnUpload` is turned on, which queues the assigned size sets for each new or replaced image. To have files ready before the first visitor, for instance after a deploy, run `p-images/warm`, which makes the size sets chosen on the Pre-generate tab for the images in those fields.
 
 When an image's file is replaced, a queue job removes its old variants (their URLs change with the file), and deleting an image removes all of them.
 

@@ -10,17 +10,42 @@ use craft\events\ModelEvent;
 use craft\helpers\Queue;
 use parallelogram\images\jobs\DeleteVariantsJob;
 use parallelogram\images\jobs\RemoveStaleVariantsJob;
+use parallelogram\images\jobs\WarmAssetJob;
+use parallelogram\images\Plugin;
 use yii\base\Event;
 
 /**
  * Queues removing an image's variants when the asset is deleted, and its
- * outdated ones when its file is replaced. Variants are never made ahead of
- * time from here.
+ * outdated ones when its file is replaced. When `warmOnUpload` is on, also
+ * queues making the variants of a new or replaced file; otherwise nothing is
+ * made ahead of time from here.
  *
  * @internal
  */
 final class WarmingEvents
 {
+    /**
+     * A replaced file loses its outdated variants; with `warmOnUpload` on,
+     * a new or replaced file then gets its variants made. The warm job is
+     * pushed after the removal so the queue runs them in that order.
+     */
+    public static function queueForArrival(ModelEvent $event): void
+    {
+        $asset = $event->sender;
+
+        if (! $asset instanceof Asset || null === $asset->id || ! self::isResizableArrival($asset, $event)) {
+            return;
+        }
+
+        if (! $event->isNew) {
+            Queue::push(new RemoveStaleVariantsJob(['assetId' => $asset->id]));
+        }
+
+        if (self::warmsOnUpload()) {
+            Queue::push(new WarmAssetJob(['assetId' => $asset->id]));
+        }
+    }
+
     public static function queueForDeletion(Event $event): void
     {
         $asset = $event->sender;
@@ -31,25 +56,12 @@ final class WarmingEvents
     }
 
     /**
-     * Only a replaced file: a new upload has no variants yet, and nothing is
-     * made ahead of time.
-     */
-    public static function queueForReplacement(ModelEvent $event): void
-    {
-        $asset = $event->sender;
-
-        if ($asset instanceof Asset && null !== $asset->id && self::isReplacedResizableFile($asset, $event)) {
-            Queue::push(new RemoveStaleVariantsJob(['assetId' => $asset->id]));
-        }
-    }
-
-    /**
      * Safe to call more than once: each handler is only ever attached once.
      */
     public static function register(): void
     {
         $handlers = [
-            [Asset::class, Element::EVENT_AFTER_SAVE, [self::class, 'queueForReplacement']],
+            [Asset::class, Element::EVENT_AFTER_SAVE, [self::class, 'queueForArrival']],
             [Asset::class, Element::EVENT_AFTER_DELETE, [self::class, 'queueForDeletion']],
         ];
 
@@ -59,8 +71,19 @@ final class WarmingEvents
         }
     }
 
-    private static function isReplacedResizableFile(Asset $asset, ModelEvent $event): bool
+    private static function isResizableArrival(Asset $asset, ModelEvent $event): bool
     {
-        return ! $event->isNew && NewFile::arrived($asset, $event) && null !== AssetSource::from($asset);
+        return (
+            NewFile::arrived($asset, $event)
+                && null !== AssetSource::from($asset)
+                && (! $event->isNew || self::warmsOnUpload())
+        );
+    }
+
+    private static function warmsOnUpload(): bool
+    {
+        $settings = Plugin::getInstance()?->getSettings();
+
+        return null !== $settings && $settings->warmOnUpload && $settings->isConfigured();
     }
 }
