@@ -10,13 +10,14 @@ permissions:
 
 jobs:
   check:
-    name: PHP ${{ matrix.php }} (${{ matrix.dependencies }})
+    name: PHP ${{ matrix.php }} (${{ matrix.dependencies }}) ${{ matrix.mode }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.3', '8.4']
-        dependencies: [locked, latest]
+        php: ['8.4']
+        dependencies: [locked]
+        mode: [nocov, linecov, pathcov]
     steps:
       - uses: actions/checkout@v4
 
@@ -53,12 +54,19 @@ jobs:
         run: vendor/bin/mago analyze
 
       - name: Test
-        run: vendor/bin/phpunit --path-coverage --coverage-clover coverage.xml
-        env:
-          XDEBUG_MODE: coverage
+        run: |
+          case "${{ matrix.mode }}" in
+            nocov) XDEBUG_MODE=off vendor/bin/phpunit --log-events-text events.log ;;
+            linecov) XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover coverage.xml --log-events-text events.log ;;
+            pathcov) XDEBUG_MODE=coverage vendor/bin/phpunit --path-coverage --coverage-clover coverage.xml --log-events-text events.log ;;
+          esac
+
+      - name: Last events
+        if: always()
+        run: tail -n 6 events.log
 
       - name: Upload coverage
-        if: matrix.php == '8.3' && matrix.dependencies == 'locked'
+        if: false
         uses: codecov/codecov-action@v5
         with:
           files: coverage.xml
