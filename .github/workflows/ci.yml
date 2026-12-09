@@ -53,7 +53,7 @@ jobs:
         run: vendor/bin/mago analyze
 
       - name: Test
-        run: vendor/bin/phpunit --path-coverage --coverage-clover coverage.xml
+        run: vendor/bin/phpunit --coverage-clover coverage.xml
         env:
           XDEBUG_MODE: coverage
 
