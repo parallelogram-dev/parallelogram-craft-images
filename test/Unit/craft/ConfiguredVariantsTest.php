@@ -15,8 +15,10 @@ use parallelogram\images\config\EncodingConfig;
 use parallelogram\images\config\FitConfig;
 use parallelogram\images\config\SizeSetConfig;
 use parallelogram\images\craft\ConfiguredVariants;
+use parallelogram\images\craft\FsFileLister;
 use parallelogram\images\craft\FsVariantStore;
 use parallelogram\images\craft\VariantBackends;
+use parallelogram\images\craft\VariantListings;
 use parallelogram\images\craft\VariantStorage;
 use parallelogram\images\models\Settings;
 use parallelogram\images\picture\StoredVariantLinks;
@@ -49,6 +51,8 @@ use yii\mutex\Mutex;
  */
 #[CoversClass(ConfiguredVariants::class)]
 #[CoversClass(VariantStorage::class)]
+#[UsesClass(VariantListings::class)]
+#[UsesClass(FsFileLister::class)]
 #[UsesClass(BackendChoice::class)]
 #[UsesClass(BackendConfig::class)]
 #[UsesClass(BackendKind::class)]

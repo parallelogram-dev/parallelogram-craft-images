@@ -7,6 +7,7 @@ namespace parallelogram\images\craft;
 use craft\base\FsInterface;
 use craft\elements\Asset;
 use yii\base\Exception;
+use yii\caching\CacheInterface;
 use yii\mutex\Mutex;
 
 /**
@@ -17,6 +18,8 @@ use yii\mutex\Mutex;
  */
 interface CraftEnvironmentInterface
 {
+    public function cache(): ?CacheInterface;
+
     public function filesystem(string $handle): ?FsInterface;
 
     public function findAsset(string $uid): ?Asset;

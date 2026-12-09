@@ -20,11 +20,13 @@ use parallelogram\images\craft\AssetFiles;
 use parallelogram\images\craft\AssetPictures;
 use parallelogram\images\craft\AssetSource;
 use parallelogram\images\craft\ConfiguredVariants;
+use parallelogram\images\craft\FsFileLister;
 use parallelogram\images\craft\FsVariantStore;
 use parallelogram\images\craft\PictureSourcesFinder;
 use parallelogram\images\craft\PlaceholderStore;
 use parallelogram\images\craft\RelatedAsset;
 use parallelogram\images\craft\VariantBackends;
+use parallelogram\images\craft\VariantListings;
 use parallelogram\images\craft\VariantStorage;
 use parallelogram\images\models\Settings;
 use parallelogram\images\picture\ArtDirection;
@@ -83,6 +85,8 @@ use function substr_count;
 #[CoversClass(AssetPictures::class)]
 #[CoversClass(PictureSourcesFinder::class)]
 #[CoversClass(AssetFiles::class)]
+#[UsesClass(VariantListings::class)]
+#[UsesClass(FsFileLister::class)]
 #[UsesClass(AlternateImage::class)]
 #[UsesClass(AlternateImages::class)]
 #[UsesClass(ArtDirection::class)]

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace parallelogram\images\test\Unit\picture;
 
+use parallelogram\images\delivery\StorageFailedException;
+use parallelogram\images\picture\MadeVariantsInterface;
 use parallelogram\images\picture\RemoteVariantLinks;
 use parallelogram\images\picture\StoredVariantLinks;
 use parallelogram\images\sizing\Box;
@@ -32,12 +34,28 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(Dimensions::class)]
 #[UsesClass(FocalPoint::class)]
 #[UsesClass(Format::class)]
+#[UsesClass(StorageFailedException::class)]
 #[UsesClass(SourceImage::class)]
 #[UsesClass(Variant::class)]
 #[UsesClass(VariantFile::class)]
 #[Group('unit')]
 final class VariantLinksTest extends TestCase
 {
+    #[Test]
+    public function linksStraightToAVariantAlreadyStoredElsewhere(): void
+    {
+        $made = static::createStub(MadeVariantsInterface::class);
+        $made->method('has')->willReturn(true);
+
+        $links = new StoredVariantLinks(
+            new InMemoryVariantStore('https://bucket.test', onSiteDomain: false),
+            'https://www.example.test',
+            $made,
+        );
+
+        static::assertSame('https://bucket.test/480.jpg', $links->urlFor(VariantFileFactory::make(480)));
+    }
+
     #[Test]
     public function linksStraightToFilesServedFromTheSiteDomain(): void
     {
@@ -62,11 +80,15 @@ final class VariantLinksTest extends TestCase
     }
 
     #[Test]
-    public function linksToTheSiteRouteWhenFilesLiveElsewhere(): void
+    public function linksToTheSiteRouteForAVariantNotYetMadeElsewhere(): void
     {
+        $made = static::createStub(MadeVariantsInterface::class);
+        $made->method('has')->willReturn(false);
+
         $links = new StoredVariantLinks(
             new InMemoryVariantStore('https://bucket.test', onSiteDomain: false),
             'https://www.example.test/',
+            $made,
         );
 
         static::assertSame('https://www.example.test/480.jpg', $links->urlFor(VariantFileFactory::make(480)));
@@ -76,6 +98,21 @@ final class VariantLinksTest extends TestCase
     public function linksToTheSiteRouteWhenTheFilesystemHasNoUrl(): void
     {
         $links = new StoredVariantLinks(new InMemoryVariantStore(null), 'https://www.example.test');
+
+        static::assertSame('https://www.example.test/480.jpg', $links->urlFor(VariantFileFactory::make(480)));
+    }
+
+    #[Test]
+    public function linksToTheSiteRouteWhenTheStoreCannotBeAsked(): void
+    {
+        $made = static::createStub(MadeVariantsInterface::class);
+        $made->method('has')->willThrowException(new StorageFailedException('down'));
+
+        $links = new StoredVariantLinks(
+            new InMemoryVariantStore('https://bucket.test', onSiteDomain: false),
+            'https://www.example.test',
+            $made,
+        );
 
         static::assertSame('https://www.example.test/480.jpg', $links->urlFor(VariantFileFactory::make(480)));
     }

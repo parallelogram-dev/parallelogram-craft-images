@@ -12,6 +12,7 @@ use craft\helpers\UrlHelper;
 use Override;
 use parallelogram\images\processing\vips\VipsProbe;
 use yii\base\Exception;
+use yii\caching\CacheInterface;
 use yii\mutex\Mutex;
 
 use function extension_loaded;
@@ -27,6 +28,12 @@ final class LiveCraftEnvironment implements CraftEnvironmentInterface
     private static function asAsset(mixed $element): ?Asset
     {
         return $element instanceof Asset ? $element : null;
+    }
+
+    #[Override]
+    public function cache(): ?CacheInterface
+    {
+        return Craft::$app->getCache();
     }
 
     #[Override]

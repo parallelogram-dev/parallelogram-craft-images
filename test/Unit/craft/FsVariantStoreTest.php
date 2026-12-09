@@ -8,7 +8,9 @@ use craft\base\FsInterface;
 use craft\errors\FsException;
 use craft\models\FsListing;
 use Generator;
+use parallelogram\images\craft\FsFileLister;
 use parallelogram\images\craft\FsVariantStore;
+use parallelogram\images\craft\VariantListings;
 use parallelogram\images\delivery\StorageFailedException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,15 +18,30 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use yii\caching\ArrayCache;
 
 /**
  * @internal
  */
 #[CoversClass(FsVariantStore::class)]
 #[UsesClass(StorageFailedException::class)]
+#[UsesClass(VariantListings::class)]
+#[UsesClass(FsFileLister::class)]
 #[Group('unit')]
 final class FsVariantStoreTest extends TestCase
 {
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function changeProvider(): array
+    {
+        return [
+            'a variant written'        => ['write', 'asset/variant/uid/new/photo.jpg'],
+            'an asset folder removed'  => ['deleteFolder', 'asset/variant/uid'],
+            'a variant folder removed' => ['deleteFolder', 'asset/variant/uid/abc'],
+        ];
+    }
+
     /**
      * @return array<string, array{string}>
      */
@@ -65,6 +82,18 @@ final class FsVariantStoreTest extends TestCase
         (new FsVariantStore($fs, onSiteDomain: true))->deleteFolder('asset/variant/abc');
     }
 
+    /**
+     * @throws StorageFailedException
+     */
+    #[Test]
+    public function doesNotHaveAVariantStoredUnderAnOldFilename(): void
+    {
+        $fs = static::createStub(FsInterface::class);
+        $fs->method('getFileList')->willReturnCallback($this->listing(...));
+
+        static::assertFalse((new FsVariantStore($fs, onSiteDomain: false))->has('asset/variant/uid/abc/renamed.jpg'));
+    }
+
     #[Test]
     public function encodesEachPathSegmentInUrls(): void
     {
@@ -74,6 +103,18 @@ final class FsVariantStoreTest extends TestCase
             'https://cdn.example.test/asset/variant/Harbour%20Dawn.avif',
             $store->urlFor('asset/variant/Harbour Dawn.avif'),
         );
+    }
+
+    /**
+     * @throws StorageFailedException
+     */
+    #[Test]
+    public function findsAStoredVariantWithoutACache(): void
+    {
+        $fs = static::createStub(FsInterface::class);
+        $fs->method('getFileList')->willReturnCallback($this->listing(...));
+
+        static::assertTrue((new FsVariantStore($fs, onSiteDomain: false))->has('asset/variant/uid/abc/photo.jpg'));
     }
 
     #[Test]
@@ -89,6 +130,50 @@ final class FsVariantStoreTest extends TestCase
         static::assertSame(
             $expected,
             FsVariantStore::forFilesystem($this->fs($rootUrl), siteUrl: 'https://www.example.test/')->isOnSiteDomain(),
+        );
+    }
+
+    /**
+     * @throws StorageFailedException
+     */
+    #[DataProvider('changeProvider')]
+    #[Test]
+    public function listsAnAssetAgainAfterAChange(string $change, string $path): void
+    {
+        $fs = $this->createMock(FsInterface::class);
+        $fs->expects(static::exactly(2))
+            ->method('getFileList')
+            ->willReturnCallback($this->listing(...));
+        $store = new FsVariantStore(
+            $fs,
+            onSiteDomain: false,
+            listings: new VariantListings(new ArrayCache(), 'https://cdn.example.test'),
+        );
+
+        $store->has('asset/variant/uid/abc/photo.jpg');
+        'write' === $change ? $store->write($path, contents: 'bytes') : $store->deleteFolder($path);
+        $store->has('asset/variant/uid/abc/photo.jpg');
+    }
+
+    /**
+     * @throws StorageFailedException
+     */
+    #[Test]
+    public function listsAnAssetOnceForAllItsVariants(): void
+    {
+        $fs = $this->createMock(FsInterface::class);
+        $fs->expects(static::once())
+            ->method('getFileList')
+            ->willReturnCallback($this->listing(...));
+        $store = new FsVariantStore(
+            $fs,
+            onSiteDomain: false,
+            listings: new VariantListings(new ArrayCache(), 'https://cdn.example.test'),
+        );
+
+        static::assertSame(
+            [true, false],
+            [$store->has('asset/variant/uid/abc/photo.jpg'), $store->has('asset/variant/uid/def/photo.jpg')],
         );
     }
 
@@ -203,5 +288,11 @@ final class FsVariantStoreTest extends TestCase
         $fs->method('getRootUrl')->willReturn($rootUrl);
 
         return $fs;
+    }
+
+    private function listing(): Generator
+    {
+        yield new FsListing(['dirname' => 'asset/variant/uid', 'basename' => 'abc', 'type' => 'dir']);
+        yield new FsListing(['dirname' => 'asset/variant/uid/abc', 'basename' => 'photo.jpg', 'type' => 'file']);
     }
 }

@@ -20,9 +20,11 @@ use parallelogram\images\craft\ConfiguredVariants;
 use parallelogram\images\craft\CraftSourceFile;
 use parallelogram\images\craft\CraftSourceLookup;
 use parallelogram\images\craft\DeliveryFactory;
+use parallelogram\images\craft\FsFileLister;
 use parallelogram\images\craft\FsVariantStore;
 use parallelogram\images\craft\MutexVariantLock;
 use parallelogram\images\craft\VariantBackends;
+use parallelogram\images\craft\VariantListings;
 use parallelogram\images\craft\VariantStorage;
 use parallelogram\images\delivery\DeliveryPorts;
 use parallelogram\images\delivery\MakeResult;
@@ -57,6 +59,8 @@ use yii\mutex\Mutex;
  * @internal
  */
 #[CoversClass(DeliveryFactory::class)]
+#[UsesClass(VariantListings::class)]
+#[UsesClass(FsFileLister::class)]
 #[UsesClass(BackendAvailability::class)]
 #[UsesClass(BackendChoice::class)]
 #[UsesClass(BackendConfig::class)]

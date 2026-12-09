@@ -8,6 +8,8 @@ use craft\base\FsInterface;
 use craft\elements\Asset;
 use Override;
 use parallelogram\images\craft\CraftEnvironmentInterface;
+use yii\caching\ArrayCache;
+use yii\caching\CacheInterface;
 use yii\mutex\Mutex;
 
 use function in_array;
@@ -34,6 +36,12 @@ final readonly class FakeCraftEnvironment implements CraftEnvironmentInterface
         private array $env = ['P_IMAGES_SECRET' => 'secret'],
         private array $extensions = ['imagick', 'gd'],
     ) {}
+
+    #[Override]
+    public function cache(): CacheInterface
+    {
+        return new ArrayCache();
+    }
 
     #[Override]
     public function filesystem(string $handle): ?FsInterface

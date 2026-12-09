@@ -1,5 +1,10 @@
 # Release Notes for Parallelogram Images
 
+## 0.1.4 - 2026-12-09
+
+### Changed
+- When the variant filesystem is on another domain (a bucket or CDN), pages link straight to variants already stored there instead of to the site route that redirects to them. A variant not made yet still links to the route, which makes it. The files stored for each asset are listed once and remembered for up to a day, and forgotten when a variant is written or removed through the plugin. If the listing fails, pages link to the route, and the failure is remembered for a minute. Files removed from the bucket by other means leave broken links until the listing expires, and pages cached before `p-images/rebuild` or `gc` keep linking to removed files, so purge the page cache after those.
+
 ## 1.0.0-rc1 - 2026-12-03
 
 ### Changed

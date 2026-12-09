@@ -54,13 +54,13 @@ final readonly class ConfiguredVariants
             $path    = new VariantPath($environment->parse($settings->variantPrefix));
             $hasher  = new VariantHasher($environment->parse('$' . SecretProvisioner::ENV_NAME), $processing);
             $siteUrl = $environment->siteUrl();
-            $store   = FsVariantStore::forFilesystem($filesystem, $siteUrl);
+            $store   = FsVariantStore::forFilesystem($filesystem, $siteUrl, $environment->cache());
 
             return new self(
                 $settings->catalogue(),
                 $path,
                 new VariantPlanner($hasher, $path, $settings->siteQuality()),
-                new VariantStorage($store, new StoredVariantLinks($store, $siteUrl)),
+                new VariantStorage($store, new StoredVariantLinks($store, $siteUrl, $store)),
                 new VariantBackends(
                     BackendConfig::choice($settings->backends),
                     $processing,

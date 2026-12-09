@@ -11,10 +11,15 @@ use Override;
 use parallelogram\images\delivery\StorageFailedException;
 use parallelogram\images\delivery\VariantFoldersInterface;
 use parallelogram\images\delivery\VariantStoreInterface;
+use parallelogram\images\picture\MadeVariantsInterface;
+use yii\caching\CacheInterface;
 
 use function array_map;
+use function basename;
+use function dirname;
 use function explode;
 use function implode;
+use function in_array;
 use function is_string;
 use function parse_url;
 use function rawurlencode;
@@ -26,35 +31,40 @@ use const PHP_URL_HOST;
 /**
  * Keeps variants on a Craft filesystem.
  *
+ * Which of an asset's variants are stored is listed once and remembered until
+ * one is written or removed here.
+ *
  * @internal
  */
-final readonly class FsVariantStore implements VariantStoreInterface, VariantFoldersInterface
+final readonly class FsVariantStore implements VariantStoreInterface, VariantFoldersInterface, MadeVariantsInterface
 {
     public function __construct(
         private FsInterface $fs,
         private bool $onSiteDomain,
+        private ?VariantListings $listings = null,
     ) {}
 
     /**
      * A store for a filesystem, working out whether its URLs are on the site's
      * own domain: a root-relative URL, or an absolute one on the site's host.
      */
-    public static function forFilesystem(FsInterface $fs, string $siteUrl): self
+    public static function forFilesystem(FsInterface $fs, string $siteUrl, ?CacheInterface $cache = null): self
     {
-        $rootUrl = $fs->getRootUrl() ?? '';
+        $rootUrl  = $fs->getRootUrl() ?? '';
+        $listings = null === $cache ? null : new VariantListings($cache, $rootUrl);
 
         if ('' === $rootUrl) {
-            return new self($fs, false);
+            return new self($fs, false, $listings);
         }
 
         if (str_starts_with($rootUrl, '/') && ! str_starts_with($rootUrl, '//')) {
-            return new self($fs, true);
+            return new self($fs, true, $listings);
         }
 
         $rootHost = parse_url($rootUrl, PHP_URL_HOST);
         $siteHost = parse_url($siteUrl, PHP_URL_HOST);
 
-        return new self($fs, is_string($rootHost) && $rootHost === $siteHost);
+        return new self($fs, is_string($rootHost) && $rootHost === $siteHost, $listings);
     }
 
     #[Override]
@@ -64,6 +74,9 @@ final readonly class FsVariantStore implements VariantStoreInterface, VariantFol
             $this->fs->deleteDirectory($path);
         } catch (FsException $exception) {
             throw new StorageFailedException("Couldn't delete {$path}.", previous: $exception);
+        } finally {
+            $this->listings?->forget($path);
+            $this->listings?->forget(dirname($path));
         }
     }
 
@@ -104,6 +117,16 @@ final readonly class FsVariantStore implements VariantStoreInterface, VariantFol
     }
 
     #[Override]
+    public function has(string $path): bool
+    {
+        $asset  = dirname($path, levels: 2);
+        $lister = new FsFileLister($this->fs);
+        $files  = $this->listings?->remembering($asset, $lister->files(...)) ?? $lister->files($asset);
+
+        return in_array(basename(dirname($path)) . '/' . basename($path), $files, strict: true);
+    }
+
+    #[Override]
     public function isOnSiteDomain(): bool
     {
         return $this->onSiteDomain;
@@ -139,5 +162,7 @@ final readonly class FsVariantStore implements VariantStoreInterface, VariantFol
         } catch (FsException $exception) {
             throw new StorageFailedException("Couldn't write {$path}.", previous: $exception);
         }
+
+        $this->listings?->forget(dirname($path, levels: 2));
     }
 }

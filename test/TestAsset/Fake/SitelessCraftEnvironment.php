@@ -9,6 +9,7 @@ use craft\elements\Asset;
 use Override;
 use parallelogram\images\craft\CraftEnvironmentInterface;
 use yii\base\Exception;
+use yii\caching\CacheInterface;
 use yii\mutex\Mutex;
 
 /**
@@ -22,6 +23,12 @@ final readonly class SitelessCraftEnvironment implements CraftEnvironmentInterfa
     public function __construct(
         private CraftEnvironmentInterface $inner,
     ) {}
+
+    #[Override]
+    public function cache(): ?CacheInterface
+    {
+        return $this->inner->cache();
+    }
 
     #[Override]
     public function filesystem(string $handle): ?FsInterface
